@@ -1,0 +1,758 @@
+game.html<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Бесконечное противостояние — Карта</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: radial-gradient(circle at 20% 0%, #1a1a2e, #0a0a14 70%);
+    color: #e8e8f0; min-height: 100vh; padding: 12px;
+  }
+  .screen { display: none; max-width: 1100px; margin: 0 auto; }
+  .screen.active { display: block; }
+  h1 { font-size: 24px; margin-bottom: 4px; }
+  h2 { font-size: 18px; margin-bottom: 10px; }
+  .sub { color: #8a8aa0; font-size: 13px; margin-bottom: 14px; }
+  button {
+    font-family: inherit; cursor: pointer; border: 1px solid #3a3a5a;
+    background: linear-gradient(180deg, #252540, #1a1a30); color: #e8e8f0;
+    padding: 10px 16px; border-radius: 8px; font-size: 14px; transition: .15s;
+  }
+  button:hover:not(:disabled) { border-color: #6a6aff; transform: translateY(-1px); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .races { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap: 12px; }
+  .race-card {
+    background: linear-gradient(160deg, #1e1e38, #14142a);
+    border: 1px solid #2e2e4a; border-radius: 12px; padding: 18px; cursor: pointer; transition: .15s;
+  }
+  .race-card:hover { border-color: #6a6aff; transform: translateY(-3px); }
+  .race-card .icon { font-size: 36px; }
+  .race-card h3 { margin: 6px 0; font-size: 18px; }
+  .race-card p { font-size: 12px; color: #a0a0c0; line-height: 1.5; }
+  .race-card .tag { display: inline-block; margin-top: 8px; font-size: 11px; padding: 2px 8px; border-radius: 20px; background: #2a2a50; color: #b0b0ff; }
+
+  .topbar {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+    background: #14142a; border: 1px solid #2e2e4a; border-radius: 10px; padding: 10px;
+  }
+  .stat { flex: 1; min-width: 80px; }
+  .stat .label { font-size: 10px; color: #8a8aa0; text-transform: uppercase; }
+  .stat .val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+  .val.followers { color: #7ae0a0; }
+  .val.gold { color: #f0c860; }
+  .val.res { color: #60b0f0; }
+  .val.infl { color: #f08060; }
+
+  .map-wrap {
+    background: #0e0e1c; border: 1px solid #2e2e4a; border-radius: 10px;
+    padding: 10px; max-height: 460px; overflow-y: auto; margin-bottom: 10px;
+  }
+  .map-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+  .cell {
+    aspect-ratio: 1; border-radius: 6px; border: 1px solid #2a2a4a;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    font-size: 16px; cursor: pointer; transition: .1s; position: relative; min-height: 42px;
+  }
+  .cell:hover { transform: scale(1.08); z-index: 2; }
+  .cell.owner-player { border-color: #4ae08a; background: #14301e; }
+  .cell.owner-bot1 { border-color: #f07070; background: #301418; }
+  .cell.owner-bot2 { border-color: #f0c860; background: #302a14; }
+  .cell.owner-bot3 { border-color: #b070f0; background: #241430; }
+  .cell.free { background: #14142a; }
+  .cell .pt-icon { font-size: 15px; }
+  .cell .pt-tag { font-size: 8px; color: #8a8aa0; margin-top: 1px; }
+  .cell.capital { box-shadow: 0 0 0 2px #fff inset; }
+
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: #a0a0c0; margin-bottom: 10px; }
+  .legend span { display: flex; align-items: center; gap: 4px; }
+  .legend .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+  .bots-panel { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .bot-card {
+    background: #14142a; border: 1px solid #2e2e4a; border-radius: 8px; padding: 8px 12px;
+    font-size: 12px; flex: 1; min-width: 140px;
+  }
+  .bot-card .bot-name { font-weight: 700; margin-bottom: 2px; }
+  .bot-card .bot-stat { color: #a0a0c0; }
+
+  .log {
+    background: #0e0e1c; border: 1px solid #22223a; border-radius: 10px;
+    padding: 10px; height: 100px; overflow-y: auto; font-size: 12px;
+    line-height: 1.5; font-family: 'Consolas', monospace;
+  }
+  .log .good { color: #7ae0a0; }
+  .log .bad { color: #f07070; }
+  .log .info { color: #60b0f0; }
+  .log .warn { color: #f0c860; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px,1fr)); gap: 10px; margin: 14px 0; }
+  .card {
+    background: linear-gradient(160deg, #1e1e38, #14142a);
+    border: 1px solid #3a3a5a; border-radius: 10px; padding: 14px; cursor: pointer; transition: .15s;
+  }
+  .card:hover { border-color: #6a6aff; transform: translateY(-3px); }
+  .card.legendary { border-color: #f0a040; box-shadow: 0 0 16px rgba(240,160,64,.2); }
+  .card .card-name { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .card .card-desc { font-size: 11px; color: #a0a0c0; line-height: 1.4; margin-bottom: 6px; }
+  .card .tags { display: flex; flex-wrap: wrap; gap: 3px; }
+  .card .tag { font-size: 10px; padding: 2px 6px; border-radius: 10px; background: #2a2a50; color: #b0b0ff; }
+  .card .cost { font-size: 11px; color: #f0c860; margin-top: 6px; }
+
+  .mode-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px,1fr)); gap: 10px; margin: 14px 0; }
+  .mode-btn { padding: 16px; text-align: left; }
+  .mode-btn .m-icon { font-size: 24px; }
+  .mode-btn .m-name { font-weight: 700; margin: 4px 0; font-size: 15px; }
+  .mode-btn .m-desc { font-size: 11px; color: #a0a0c0; line-height: 1.4; }
+
+  .slots { display: flex; gap: 8px; justify-content: center; margin: 14px 0; flex-wrap: wrap; }
+  .slot {
+    width: 84px; height: 100px; border: 2px dashed #3a3a5a; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    font-size: 11px; color: #6a6a8a; cursor: pointer; padding: 4px; text-align: center;
+  }
+  .slot.filled { border-style: solid; border-color: #6a6aff; background: #1a1a3a; color: #e8e8f0; }
+  .slot .u-icon { font-size: 22px; }
+
+  .unit-pool { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 10px 0; }
+  .unit-pick { padding: 8px 12px; font-size: 12px; }
+  .unit-pick.used { opacity: .3; pointer-events: none; }
+
+  .slot-machine { display: flex; gap: 8px; justify-content: center; margin: 16px 0; }
+  .reel {
+    width: 70px; height: 90px; border: 2px solid #3a3a5a; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center; font-size: 32px; background: #14142a;
+  }
+  .dyn-area { text-align: center; margin: 16px 0; }
+  .dyn-btn {
+    width: 140px; height: 140px; border-radius: 50%; font-size: 18px; font-weight: 700;
+    background: radial-gradient(circle, #3a3aff, #1a1a8a); border: 3px solid #6a6aff;
+  }
+  .dyn-timer { font-size: 28px; font-weight: 700; color: #f0c860; margin: 10px 0; }
+
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .btn-row button { flex: 1; min-width: 120px; }
+  .btn-primary { background: linear-gradient(180deg, #4a4ad0, #2a2a90); border-color: #6a6aff; }
+
+  .result-box {
+    background: #14142a; border: 1px solid #3a3a5a; border-radius: 12px;
+    padding: 20px; text-align: center; margin: 16px 0;
+  }
+  .result-box .big { font-size: 42px; margin: 8px 0; }
+
+  .seed-row { display: flex; gap: 8px; align-items: center; margin: 14px 0; flex-wrap: wrap; }
+  .seed-row input {
+    padding: 10px; border-radius: 8px; border: 1px solid #3a3a5a;
+    background: #14142a; color: #e8e8f0; font-size: 14px; width: 140px;
+  }
+  .seed-row label { font-size: 13px; color: #a0a0c0; }
+</style>
+</head>
+<body>
+
+<div id="screen-race" class="screen active">
+  <h1>Бесконечное противостояние</h1>
+  <p class="sub">Прототип v2 — большая карта, генератор по сиду, боты-соперники. Выбери расу.</p>
+  <div class="races">
+    <div class="race-card" onclick="pickRace('elf')">
+      <div class="icon">🧝</div>
+      <h3>Эльфы</h3>
+      <p>Скорость и магия. Первый удар, бонус в динамике. Ресурс: 💎 Кристаллы.</p>
+      <span class="tag">Стиль: Динамика</span>
+    </div>
+    <div class="race-card" onclick="pickRace('human')">
+      <div class="icon">🛡️</div>
+      <h3>Люди</h3>
+      <p>Стратегия и расчёт. +1 отряд в тактике. Ресурс: 🛢️ Нефть.</p>
+      <span class="tag">Стиль: Тактика</span>
+    </div>
+    <div class="race-card" onclick="pickRace('orc')">
+      <div class="icon">🪓</div>
+      <h3>Орки</h3>
+      <p>Масса и ярость. Больше сторонников, удача в слоте. Ресурс: 🪵 Древесина.</p>
+      <span class="tag">Стиль: Слот/Масса</span>
+    </div>
+  </div>
+</div>
+
+<div id="screen-map-select" class="screen">
+  <h1>Выбор карты</h1>
+  <p class="sub">Карта генерируется из числа-сида. Введи сид — получишь ту же карту, что и другие игроки с этим сидом. Всего 9999+ уникальных карт.</p>
+  <div class="seed-row">
+    <label>Сид карты (1–9999):</label>
+    <input type="number" id="seed-input" min="1" max="9999" value="1">
+    <button onclick="startGameWithSeed(+document.getElementById('seed-input').value)">▶️ Играть</button>
+    <button onclick="randomSeed()">🎲 Случайный сид</button>
+  </div>
+  <div class="log" id="seed-log" style="height:60px;"></div>
+  <button onclick="show('screen-race')" style="margin-top:10px;">← Назад</button>
+</div>
+
+<div id="screen-map" class="screen">
+  <h1 id="map-title">Карта</h1>
+  <p class="sub" id="map-sub"></p>
+  <div class="topbar">
+    <div class="stat"><div class="label">Сторонники</div><div class="val followers" id="s-followers">0</div></div>
+    <div class="stat"><div class="label">Золото</div><div class="val gold" id="s-gold">0</div></div>
+    <div class="stat"><div class="label" id="s-res-label">Ресурс</div><div class="val res" id="s-res">0</div></div>
+    <div class="stat"><div class="label">Территория</div><div class="val infl" id="s-terr">0</div></div>
+    <div class="stat"><div class="label">Ход</div><div class="val" id="s-turn">0</div></div>
+  </div>
+  <div class="bots-panel" id="bots-panel"></div>
+  <div class="legend">
+    <span><span class="dot" style="background:#14301e;border:1px solid #4ae08a"></span>Ты</span>
+    <span><span class="dot" style="background:#301418;border:1px solid #f07070"></span>Кровавый клан</span>
+    <span><span class="dot" style="background:#302a14;border:1px solid #f0c860"></span>Золотая лига</span>
+    <span><span class="dot" style="background:#241430;border:1px solid #b070f0"></span>Ночные</span>
+    <span><span class="dot" style="background:#14142a;border:1px solid #2a2a4a"></span>Свободно</span>
+  </div>
+  <div class="map-wrap"><div class="map-grid" id="map-grid"></div></div>
+  <div class="log" id="map-log"></div>
+  <div class="btn-row">
+    <button class="btn-primary" onclick="showDraft()" id="draft-btn">🎲 Драфт вариантов</button>
+    <button onclick="endTurn()">⏭️ Завершить ход</button>
+    <button onclick="show('screen-map-select')">🗺️ Сменить карту</button>
+  </div>
+</div>
+
+<div id="screen-draft" class="screen">
+  <h1>Драфт вариантов</h1>
+  <p class="sub">Выбери одну карту. Следи за бюджетом силы и синергией тегов.</p>
+  <div class="topbar">
+    <div class="stat"><div class="label">Бюджет силы</div><div class="val" id="d-budget">3</div></div>
+    <div class="stat"><div class="label">Теги</div><div class="val" id="d-tags" style="font-size:13px">—</div></div>
+    <div class="stat"><div class="label">Синергия</div><div class="val" id="d-syn" style="font-size:13px">—</div></div>
+  </div>
+  <div class="cards" id="draft-cards"></div>
+  <button onclick="show('screen-map')">Пропустить</button>
+</div>
+
+<div id="screen-mode" class="screen">
+  <h1 id="mode-title">Бой</h1>
+  <p class="sub" id="mode-sub"></p>
+  <div class="mode-btns">
+    <button class="mode-btn" onclick="startCombat('tactic')">
+      <div class="m-icon">🧠</div><div class="m-name">Тактика</div>
+      <div class="m-desc">Расстановка + автобой. Стабильно.</div>
+    </button>
+    <button class="mode-btn" onclick="startCombat('slot')">
+      <div class="m-icon">🎰</div><div class="m-name">Слот</div>
+      <div class="m-desc">Ставка сторонниками. Джекпот или потери.</div>
+    </button>
+    <button class="mode-btn" onclick="startCombat('dynamic')">
+      <div class="m-icon">⚡</div><div class="m-name">Динамика</div>
+      <div class="m-desc">Реакция за 5 секунд. Быстро.</div>
+    </button>
+  </div>
+  <button onclick="show('screen-map')">← Назад к карте</button>
+</div>
+
+<div id="screen-tactic" class="screen">
+  <h1>Тактическая расстановка</h1>
+  <p class="sub">Поставь 3 отряда. Фланги (1,5) и центр (3) — важны. Маг в центр — плохо, танк во фланг — хорошо.</p>
+  <div style="text-align:center; margin:8px 0; font-size:12px; color:#8a8aa0;">— ЛИНИЯ ФРОНТА —</div>
+  <div class="slots" id="tactic-slots"></div>
+  <div class="unit-pool" id="tactic-pool"></div>
+  <div class="log" id="tactic-log" style="height:60px;"></div>
+  <div class="btn-row">
+    <button class="btn-primary" onclick="resolveTactic()" id="tactic-resolve" disabled>⚔️ Автобой</button>
+    <button onclick="show('screen-map')">← Отмена</button>
+  </div>
+</div>
+
+<div id="screen-slot" class="screen">
+  <h1>Слот удачи</h1>
+  <p class="sub">Ставка сторонниками. Орки удачливее.</p>
+  <div class="slot-machine">
+    <div class="reel" id="reel1">❓</div>
+    <div class="reel" id="reel2">❓</div>
+    <div class="reel" id="reel3">❓</div>
+  </div>
+  <div style="text-align:center; margin:12px 0;">
+    <label style="font-size:13px; color:#a0a0c0;">Ставка: </label>
+    <input type="range" id="bet-slider" min="10" max="100" value="30" step="10" style="width:200px; vertical-align:middle;" oninput="updateBet()">
+    <span id="bet-val" style="font-weight:700; color:#f0c860; margin-left:6px;">30</span>
+  </div>
+  <div class="log" id="slot-log" style="height:60px;"></div>
+  <div class="btn-row">
+    <button class="btn-primary" onclick="spinSlot()" id="spin-btn">🎰 Крутить</button>
+    <button onclick="show('screen-map')">← Отмена</button>
+  </div>
+</div>
+
+<div id="screen-dynamic" class="screen">
+  <h1>Динамический бой</h1>
+  <p class="sub">Жми за 5 секунд. Эльфы получают бонус.</p>
+  <div class="dyn-area">
+    <div class="dyn-timer" id="dyn-timer">5.0</div>
+    <button class="dyn-btn" id="dyn-btn" onclick="dynHit()" disabled>ЖМИ!</button>
+    <div style="margin-top:10px; font-size:16px;">Удары: <span id="dyn-hits" style="color:#7ae0a0; font-weight:700;">0</span></div>
+  </div>
+  <div class="log" id="dyn-log" style="height:60px;"></div>
+  <div class="btn-row">
+    <button class="btn-primary" onclick="startDynamic()" id="dyn-start">▶️ Старт</button>
+    <button onclick="show('screen-map')">← Отмена</button>
+  </div>
+</div>
+
+<div id="screen-result" class="screen">
+  <div class="result-box">
+    <h2 id="res-title">Победа!</h2>
+    <div class="big" id="res-icon">🏆</div>
+    <p id="res-desc" style="color:#a0a0c0; font-size:13px; line-height:1.6;"></p>
+    <p id="res-hint" style="font-size:11px; color:#8a8aa0; margin-top:6px;"></p>
+  </div>
+  <div class="btn-row">
+    <button class="btn-primary" onclick="show('screen-map')">Продолжить</button>
+  </div>
+</div>
+
+<script>
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+const state = {
+  race: null, seed: 1,
+  followers: 80, gold: 50, resource: 20,
+  turn: 0,
+  tags: [], cards: [], powerBudget: 3,
+  points: [], bots: [],
+  currentPoint: null, combatMode: null,
+  tacticPlacement: [null,null,null,null,null,null], tacticAvailable: [],
+  dynTimer: null, dynCount: 0, dynTime: 0,
+  slotBet: 30, slotSpin: false
+};
+
+const RACES = {
+  elf:   { name:'Эльфы', icon:'🧝', resourceName:'💎 Кристаллы', bonus:'+50% ударов в динамике' },
+  human: { name:'Люди', icon:'🛡️', resourceName:'🛢️ Нефть', bonus:'+1 отряд в тактике' },
+  orc:   { name:'Орки', icon:'🪓', resourceName:'🪵 Древесина', bonus:'+удача и +сторонники' }
+};
+
+const POINT_TYPES = {
+  resource:  { icon:'💎', label:'Ресурс',      weight:20 },
+  followers: { icon:'👥', label:'Сторонники',  weight:20 },
+  gold:      { icon:'🪙', label:'Золото',       weight:20 },
+  power:     { icon:'⚡', label:'Сила',         weight:10 },
+  tech:      { icon:'📜', label:'Технология',   weight:12 },
+  ancient:   { icon:'🌌', label:'Древний узел', weight:5  },
+  empty:     { icon:'⬜', label:'Пустошь',      weight:13 }
+};
+
+const BOT_DEFS = [
+  { id:'bot1', name:'Кровавый клан', icon:'🩸', color:'#f07070' },
+  { id:'bot2', name:'Золотая лига',  icon:'🪙', color:'#f0c860' },
+  { id:'bot3', name:'Ночные',        icon:'🌙', color:'#b070f0' }
+];
+
+function generateMap(seed) {
+  const rng = mulberry32(seed);
+  const cols = 8, rows = 7;
+  const total = cols * rows;
+  const points = [];
+  const types = Object.keys(POINT_TYPES);
+  const weights = types.map(t => POINT_TYPES[t].weight);
+  const totalW = weights.reduce((a,b)=>a+b,0);
+  for (let i = 0; i < total; i++) {
+    let r = rng() * totalW, type = 'empty';
+    for (let j = 0; j < types.length; j++) {
+      r -= weights[j];
+      if (r <= 0) { type = types[j]; break; }
+    }
+    points.push({ id:i, x:i%cols, y:Math.floor(i/cols), type, owner:null, capital:false });
+  }
+  const capIdx = [0, 7, 48, 55];
+  const owners = ['player','bot1','bot2','bot3'];
+  capIdx.forEach((idx,i) => {
+    points[idx].owner = owners[i];
+    points[idx].capital = true;
+    points[idx].type = 'resource';
+  });
+  return points;
+}
+
+function pickRace(raceKey) {
+  state.race = raceKey;
+  show('screen-map-select');
+  document.getElementById('seed-log').innerHTML = '';
+  log(`Раса выбрана: ${RACES[raceKey].name}. Введи сид карты.`, 'info', 'seed-log');
+}
+
+function randomSeed() {
+  document.getElementById('seed-input').value = Math.floor(Math.random()*9999)+1;
+}
+
+function startGameWithSeed(seed) {
+  if (!seed || seed < 1 || seed > 9999) { alert('Сид от 1 до 9999'); return; }
+  state.seed = seed;
+  state.points = generateMap(seed);
+  state.followers = state.race === 'orc' ? 120 : state.race === 'human' ? 80 : 70;
+  state.gold = 50; state.resource = 20; state.turn = 0;
+  state.tags = []; state.cards = []; state.powerBudget = 3;
+  state.bots = BOT_DEFS.map(b => ({ ...b, points:1, strength:50 }));
+  document.getElementById('map-title').textContent = `${RACES[state.race].icon} ${RACES[state.race].name} — карта #${seed}`;
+  document.getElementById('map-sub').textContent = `Бонус: ${RACES[state.race].bonus}. Цель: захватить 40% карты (${Math.ceil(56*0.4)} точек).`;
+  document.getElementById('map-log').innerHTML = '';
+  log(`Карта #${seed} сгенерирована. 56 точек. 3 соперника.`, 'good');
+  updateTopbar(); renderMap(); renderBots();
+  show('screen-map');
+}
+
+function updateTopbar() {
+  const playerPts = state.points.filter(p => p.owner === 'player').length;
+  document.getElementById('s-followers').textContent = Math.floor(state.followers);
+  document.getElementById('s-gold').textContent = Math.floor(state.gold);
+  document.getElementById('s-res').textContent = Math.floor(state.resource);
+  document.getElementById('s-terr').textContent = `${playerPts}/${state.points.length}`;
+  document.getElementById('s-turn').textContent = state.turn;
+  document.getElementById('s-res-label').textContent = RACES[state.race].resourceName;
+}
+
+function renderMap() {
+  const el = document.getElementById('map-grid');
+  el.innerHTML = '';
+  state.points.forEach(p => {
+    const d = document.createElement('div');
+    let ownerCls = p.owner ? ` owner-${p.owner}` : ' free';
+    d.className = 'cell' + ownerCls + (p.capital ? ' capital' : '');
+    const pt = POINT_TYPES[p.type];
+    d.innerHTML = `<div class="pt-icon">${pt.icon}</div><div class="pt-tag">${pt.label}</div>`;
+    d.title = `${pt.label}${p.capital?' (капитал)':''} — ${p.owner||'свободно'}`;
+    d.onclick = () => onPointClick(p);
+    el.appendChild(d);
+  });
+}
+
+function renderBots() {
+  const el = document.getElementById('bots-panel');
+  el.innerHTML = '';
+  state.bots.forEach(b => {
+    const pts = state.points.filter(p => p.owner === b.id).length;
+    const d = document.createElement('div');
+    d.className = 'bot-card';
+    d.innerHTML = `<div class="bot-name" style="color:${b.color}">${b.icon} ${b.name}</div>
+      <div class="bot-stat">Точек: ${pts} · Сила: ${b.strength}</div>`;
+    el.appendChild(d);
+  });
+}
+
+function onPointClick(p) {
+  if (p.owner === 'player') { log('Это твоя точка.', 'warn'); return; }
+  state.currentPoint = p;
+  if (p.owner && p.owner.startsWith('bot')) {
+    const owner = state.bots.find(b => b.id === p.owner);
+    document.getElementById('mode-title').textContent = `Атака: ${POINT_TYPES[p.type].label}`;
+    document.getElementById('mode-sub').textContent = `Точка ${owner.name}. Выбери режим боя.`;
+  } else {
+    document.getElementById('mode-title').textContent = `Захват: ${POINT_TYPES[p.type].label}`;
+    document.getElementById('mode-sub').textContent = 'Свободная точка. Победи в бою — она твоя.';
+  }
+  show('screen-mode');
+}
+
+function endTurn() {
+  state.turn++;
+  let fInc = 5, gInc = 3, rInc = 2;
+  state.points.forEach(p => {
+    if (p.owner === 'player') {
+      if (p.type === 'resource') rInc += 4;
+      if (p.type === 'followers') fInc += 6;
+      if (p.type === 'gold') gInc += 5;
+      if (p.type === 'tech') rInc += 2;
+      if (p.type === 'ancient') { fInc += 3; gInc += 3; rInc += 3; }
+      if (p.capital) { fInc += 4; gInc += 4; rInc += 4; }
+    }
+  });
+  if (state.race === 'orc') fInc += 3;
+  if (state.race === 'elf') rInc += 2;
+  state.followers += fInc; state.gold += gInc; state.resource += rInc;
+  botTurns();
+  const playerPts = state.points.filter(p => p.owner === 'player').length;
+  const need = Math.ceil(state.points.length * 0.4);
+  if (playerPts >= need) {
+    log(`🏆 ПОБЕДА! Ты контролируешь ${playerPts} точек из ${need} нужных.`, 'good');
+    document.getElementById('res-title').textContent = 'Победа на карте!';
+    document.getElementById('res-icon').textContent = '🏆';
+    document.getElementById('res-desc').innerHTML = `Ты захватил ${playerPts} точек. Карта #${state.seed} покорена.`;
+    document.getElementById('res-hint').textContent = `Ходов: ${state.turn}`;
+    show('screen-result');
+    return;
+  }
+  updateTopbar(); renderMap(); renderBots();
+  log(`⏭️ Ход ${state.turn}: +${fInc}👥, +${gInc}🪙, +${rInc}💎. Точек: ${playerPts}/${need}.`, 'info');
+}
+
+function botTurns() {
+  state.bots.forEach(bot => {
+    if (Math.random() > 0.65) return;
+    const myPts = state.points.filter(p => p.owner === bot.id);
+    if (!myPts.length) return;
+    const candidates = [];
+    myPts.forEach(mp => {
+      state.points.forEach(p => {
+        if (p.owner) return;
+        const dist = Math.abs(p.x-mp.x) + Math.abs(p.y-mp.y);
+        if (dist === 1) candidates.push(p);
+      });
+    });
+    if (!candidates.length) return;
+    const target = candidates[Math.floor(Math.random()*candidates.length)];
+    if (Math.random() < 0.7) {
+      target.owner = bot.id;
+      bot.strength += 2;
+      log(`${bot.icon} ${bot.name} захватил ${POINT_TYPES[target.type].label} (${target.x},${target.y}).`, 'bad');
+    }
+  });
+}
+
+const CARD_POOL = [
+  { name:'Пламенный клинок', desc:'+2 урона, огонь жжёт массу.', tags:['fire'], power:1 },
+  { name:'Ветряные сапоги', desc:'Первый удар, скорость.', tags:['speed'], power:1 },
+  { name:'Каменная кожа', desc:'+2 защиты от магии.', tags:['defense'], power:1 },
+  { name:'Орочья ярость', desc:'+урон за сторонников.', tags:['mass'], power:1 },
+  { name:'Звёздный хор', desc:'Массовая магия.', tags:['magic'], power:2, legendary:true },
+  { name:'Нефтяные бочки', desc:'Огонь по площади.', tags:['fire','mass'], power:2 },
+  { name:'Антимагический доспех', desc:'Гасит магию.', tags:['defense','mass'], power:2 },
+  { name:'Тропы ветра', desc:'Скорость + магия.', tags:['speed','magic'], power:2 },
+  { name:'Хартия стратега', desc:'Предпросмотр расстановки.', tags:['defense','magic'], power:2 },
+  { name:'Тотем страха', desc:'Деморализует врага.', tags:['mass','magic'], power:2 },
+  { name:'Рунный щит', desc:'+защита от древних.', tags:['defense','magic'], power:2 },
+  { name:'Клинок рассвета', desc:'Святой огонь.', tags:['fire','magic'], power:2 }
+];
+const SYNERGY_GOOD = [['fire','mass'],['speed','magic'],['defense','mass'],['fire','speed']];
+const SYNERGY_BAD = [['fire','defense'],['magic','mass'],['speed','defense']];
+
+function showDraft() {
+  const pool = [...CARD_POOL];
+  const picks = [];
+  for (let i = 0; i < 3 && pool.length; i++) {
+    picks.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  }
+  document.getElementById('d-budget').textContent = state.powerBudget;
+  document.getElementById('d-tags').textContent = state.tags.length ? state.tags.join(', ') : '—';
+  let good = 0, bad = 0;
+  for (let i = 0; i < state.tags.length; i++)
+    for (let j = i+1; j < state.tags.length; j++) {
+      const a = state.tags[i], b = state.tags[j];
+      if (SYNERGY_GOOD.some(s => (s[0]===a&&s[1]===b)||(s[0]===b&&s[1]===a))) good++;
+      if (SYNERGY_BAD.some(s => (s[0]===a&&s[1]===b)||(s[0]===b&&s[1]===a))) bad++;
+    }
+  document.getElementById('d-syn').textContent = good>bad ? `✅ +${good}` : bad>good ? `⚠️ +${bad}` : 'нейтр.';
+  const el = document.getElementById('draft-cards');
+  el.innerHTML = '';
+  picks.forEach(c => {
+    const d = document.createElement('div');
+    d.className = 'card' + (c.legendary ? ' legendary' : '');
+    d.innerHTML = `<div class="card-name">${c.name}</div>
+      <div class="card-desc">${c.desc}</div>
+      <div class="tags">${c.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>
+      <div class="cost">Сила: ${c.power} / ${state.powerBudget}</div>`;
+    if (c.power > state.powerBudget) { d.style.opacity='.4'; d.style.pointerEvents='none'; }
+    d.onclick = () => {
+      state.powerBudget -= c.power; state.cards.push(c); state.tags.push(...c.tags);
+      log(`🎲 Взято: ${c.name}`, 'good');
+      show('screen-map');
+    };
+    el.appendChild(d);
+  });
+  show('screen-draft');
+}
+
+function startCombat(mode) {
+  state.combatMode = mode;
+  if (mode === 'tactic') startTactic();
+  else if (mode === 'slot') startSlot();
+  else if (mode === 'dynamic') prepareDynamic();
+}
+
+function combatResult(won, desc, modeLabel) {
+  if (state.dynTimer) { clearInterval(state.dynTimer); state.dynTimer = null; }
+  document.getElementById('res-title').textContent = won ? 'Победа!' : 'Поражение';
+  document.getElementById('res-icon').textContent = won ? '🏆' : '💀';
+  document.getElementById('res-title').style.color = won ? '#7ae0a0' : '#f07070';
+  document.getElementById('res-desc').innerHTML = desc;
+  document.getElementById('res-hint').textContent = `Режим: ${modeLabel}`;
+  show('screen-result');
+  updateTopbar(); renderMap(); renderBots();
+}
+
+const TACTIC_UNITS = [
+  { id:'tank', name:'Танк', icon:'🛡️', pos:'front' },
+  { id:'mage', name:'Маг', icon:'✨', pos:'back' },
+  { id:'ranged', name:'Стрелок', icon:'🏹', pos:'back' },
+  { id:'warrior', name:'Воин', icon:'⚔️', pos:'front' }
+];
+function startTactic() {
+  state.tacticPlacement = [null,null,null,null,null,null];
+  state.tacticAvailable = [...TACTIC_UNITS];
+  if (state.race === 'human') state.tacticAvailable.push({ id:'priest', name:'Жрец', icon:'🕊️', pos:'back' });
+  document.getElementById('tactic-log').innerHTML = '';
+  renderTactic(); show('screen-tactic');
+}
+function renderTactic() {
+  const slots = document.getElementById('tactic-slots');
+  slots.innerHTML = '';
+  for (let i = 0; i < 6; i++) {
+    const d = document.createElement('div');
+    d.className = 'slot' + (state.tacticPlacement[i] ? ' filled' : '');
+    if (state.tacticPlacement[i]) {
+      const u = state.tacticPlacement[i];
+      d.innerHTML = `<div class="u-icon">${u.icon}</div><div>${u.name}</div>`;
+    } else {
+      const pos = i < 2 ? 'фронт' : i < 4 ? 'центр' : 'тыл';
+      d.innerHTML = `<div>${i+1}</div><div style="font-size:9px;">${pos}</div>`;
+    }
+    slots.appendChild(d);
+  }
+  const pool = document.getElementById('tactic-pool');
+  pool.innerHTML = '';
+  state.tacticAvailable.forEach(u => {
+    const used = state.tacticPlacement.some(p => p && p.id === u.id);
+    const b = document.createElement('button');
+    b.className = 'unit-pick' + (used ? ' used' : '');
+    b.textContent = `${u.icon} ${u.name}`;
+    b.onclick = () => {
+      const empty = state.tacticPlacement.findIndex(p => !p);
+      if (empty === -1) return;
+      state.tacticPlacement[empty] = u;
+      renderTactic();
+    };
+    pool.appendChild(b);
+  });
+  document.getElementById('tactic-resolve').disabled = state.tacticPlacement.filter(p => p).length < 3;
+}
+function resolveTactic() {
+  let score = 0;
+  state.tacticPlacement.forEach((u,i) => {
+    if (!u) return;
+    const isFront = i < 2;
+    if (u.pos === 'front' && isFront) score += 2;
+    if (u.pos === 'back' && !isFront) score += 1;
+    if (u.pos === 'front' && !isFront) score += 1;
+    if (u.pos === 'back' && isFront) score -= 1;
+  });
+  if (state.race === 'human') score += 2;
+  if (state.tags.includes('defense')) score += 1;
+  if (state.tags.includes('magic')) score += 1;
+  const won = score >= 5;
+  if (won) {
+    state.followers += 20; state.gold += 15;
+    if (state.currentPoint) state.currentPoint.owner = 'player';
+    combatResult(true, `Оценка ${score} (нужно ≥5). +20👥 +15🪙. Точка твоя!`, 'Тактика');
+  } else {
+    state.followers = Math.max(0, state.followers - 10);
+    combatResult(false, `Оценка ${score} (нужно ≥5). -10👥. Точка не взята.`, 'Тактика');
+  }
+}
+
+function startSlot() {
+  state.slotSpin = false;
+  document.getElementById('bet-slider').max = Math.min(100, Math.floor(state.followers));
+  updateBet();
+  document.getElementById('slot-log').innerHTML = '';
+  ['reel1','reel2','reel3'].forEach(id => document.getElementById(id).textContent = '❓');
+  document.getElementById('spin-btn').disabled = false;
+  show('screen-slot');
+}
+function updateBet() {
+  const v = +document.getElementById('bet-slider').value;
+  state.slotBet = Math.min(v, Math.floor(state.followers));
+  document.getElementById('bet-val').textContent = state.slotBet;
+}
+function spinSlot() {
+  if (state.slotSpin || state.followers < state.slotBet) return;
+  state.slotSpin = true;
+  document.getElementById('spin-btn').disabled = true;
+  const reels = ['reel1','reel2','reel3'].map(id => document.getElementById(id));
+  const icons = ['🍒','🔔','💎','⚔️','🛡️','✨','💀'];
+  let n = 0;
+  const int = setInterval(() => {
+    reels.forEach(r => r.textContent = icons[Math.floor(Math.random()*icons.length)]);
+    if (++n > 15) { clearInterval(int); finalizeSlot(reels); }
+  }, 80);
+}
+function finalizeSlot(reels) {
+  let luck = 0.15;
+  if (state.race === 'orc') luck += 0.1;
+  if (state.tags.includes('magic')) luck += 0.1;
+  const r = reels.map(x => x.textContent);
+  const bet = state.slotBet;
+  let win = 0, msg = '';
+  if (r[0]===r[1] && r[1]===r[2]) { win = bet*3; msg = `🎉 ДЖЕКПОТ! +${win}👥`; }
+  else if (r[0]===r[1] || r[1]===r[2] || r[0]===r[2]) {
+    if (Math.random() < 0.5+luck) { win = Math.floor(bet*1.5); msg = `✅ Пара! +${win}👥`; }
+    else { win = -Math.floor(bet*0.5); msg = `⚠️ Пара, но не повезло. ${win}👥`; }
+  } else {
+    if (Math.random() < luck) { win = bet; msg = `🍀 Вернул ставку: +${win}👥`; }
+    else { win = -bet; msg = `💀 Пусто. ${win}👥`; }
+  }
+  state.followers = Math.max(0, state.followers + win);
+  log(msg, win >= 0 ? 'good' : 'bad', 'slot-log');
+  const won = win > 0;
+  if (won && state.currentPoint) state.currentPoint.owner = 'player';
+  setTimeout(() => {
+    state.slotSpin = false;
+    document.getElementById('spin-btn').disabled = false;
+    combatResult(won, msg + (won && state.currentPoint ? '<br>Точка захвачена!' : ''), 'Слот');
+  }, 600);
+}
+
+function prepareDynamic() {
+  state.dynCount = 0; state.dynTime = 5.0;
+  document.getElementById('dyn-timer').textContent = '5.0';
+  document.getElementById('dyn-hits').textContent = '0';
+  document.getElementById('dyn-start').disabled = false;
+  document.getElementById('dyn-btn').disabled = true;
+  document.getElementById('dyn-log').innerHTML = '';
+  show('screen-dynamic');
+}
+function startDynamic() {
+  state.dynCount = 0; state.dynTime = 5.0;
+  document.getElementById('dyn-start').disabled = true;
+  document.getElementById('dyn-btn').disabled = false;
+  document.getElementById('dyn-hits').textContent = '0';
+  log('Жми! 5 секунд.', 'info', 'dyn-log');
+  state.dynTimer = setInterval(() => {
+    state.dynTime -= 0.1;
+    if (state.dynTime <= 0) { state.dynTime = 0; clearInterval(state.dynTimer); state.dynTimer = null; finishDynamic(); }
+    document.getElementById('dyn-timer').textContent = state.dynTime.toFixed(1);
+  }, 100);
+}
+function dynHit() { if (state.dynTime > 0) { state.dynCount++; document.getElementById('dyn-hits').textContent = state.dynCount; } }
+function finishDynamic() {
+  document.getElementById('dyn-btn').disabled = true;
+  let bonus = 0;
+  if (state.race === 'elf') bonus = Math.floor(state.dynCount * 0.5);
+  if (state.tags.includes('speed')) bonus += 3;
+  const total = state.dynCount + bonus;
+  let won = total >= 20;
+  let msg = `Ударов ${state.dynCount}${bonus?` +${bonus} = ${total}`:''}. `;
+  if (won) {
+    state.followers += 15; state.gold += 10;
+    if (state.currentPoint) state.currentPoint.owner = 'player';
+    msg += '+15👥 +10🪙. Точка твоя!';
+  } else {
+    state.followers = Math.max(0, state.followers - 8);
+    msg += 'Нужно ≥20. -8👥.';
+  }
+  combatResult(won, msg, 'Динамика');
+}
+
+function log(msg, cls='info', elId='map-log') {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const d = document.createElement('div');
+  d.className = cls; d.textContent = msg;
+  el.appendChild(d); el.scrollTop = el.scrollHeight;
+}
+</script>
+</body>
+</html>
